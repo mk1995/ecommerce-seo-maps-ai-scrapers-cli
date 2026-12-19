@@ -1,0 +1,254 @@
+{
+  "name": "Enrich Google Maps Dataset With Emails, MX Providers, Ad Pixels & Missing Live-Chat Audits (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Enrich Google Maps Datasets With Emails, Ad Pixels & Tech Audits\n\n### How it works\nThis workflow turns any raw **Google Maps**, **Yelp**, or **Thumbtack** Apify dataset into a qualified B2B agency prospect sheet in one run. It passes your source `datasetId` into **Website Contact, Email, Ad-Pixel & Tech Stack Enricher** (`devil_port369-owner/website-contact-tech-enricher`), which crawls each business website to extract ranked emails, live DNS MX inbox providers (`Google Workspace` / `Microsoft 365`), phone numbers, social links, Meta/Google/TikTok ad pixels, CRM/CMS tools, and missing live-chat or online-booking widget flags. A Code node flattens array fields into clean spreadsheet columns and upserts high-intent prospects directly into Google Sheets.\n\n### Setup\n1. Create an Apify account and copy your API token from **Apify Console \u2192 Settings \u2192 Integrations**.\n2. In **Enrich Dataset Websites (Apify)**, create a **Header Auth** credential with Name `Authorization` and Value `Bearer your_apify_token`.\n3. Connect your **Google Sheets OAuth2** credential in **Save Enriched Leads (Google Sheets)** and select a spreadsheet with an `EnrichedLeads` tab.\n4. Open **Set Enrichment Filters & Dataset ID** and paste your Apify `datasetId` from any Google Maps, Yelp, or Thumbtack scraper run.\n\n### Customization\n- Prefer enriching a list of URLs instead of a `datasetId`? Pass `urls: [\"https://example.com\"]` in the HTTP Request body.\n- Toggle `onlyRunningAds: true` or `onlyMissingBooking: true` to narrow prospects to active ad-spenders missing online booking widgets.\n- Chain a Webhook trigger from an Apify Actor run-finished event to enrich every new scrape automatically.",
+        "height": 720,
+        "width": 460,
+        "color": 1
+      },
+      "id": "note-overview-5",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Select Source Dataset & Audit Filters\nProvide your source Apify `datasetId` (Google Maps, Yelp, or Thumbtack) and choose buying-signal filters like `onlyWithEmail` and `onlyMissingLiveChat`.",
+        "height": 340,
+        "width": 440,
+        "color": 7
+      },
+      "id": "note-step1-5",
+      "name": "Step 1 Input Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Crawl Websites for Contacts, Pixels & Tech\nCalls `website-contact-tech-enricher` synchronously via Apify Header Auth to extract emails, MX providers, phones, Meta/Google pixels, CRM tools & chat/booking gaps.",
+        "height": 340,
+        "width": 300,
+        "color": 5
+      },
+      "id": "note-step2-5",
+      "name": "Step 2 Enrich Websites",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Flatten Columns & Save to Google Sheets\nFormats `ad_pixels` and `crm_and_tools` into comma-separated strings and upserts clean outreach rows into `EnrichedLeads` matched by `domain`.",
+        "height": 340,
+        "width": 520,
+        "color": 4
+      },
+      "id": "note-step3-5",
+      "name": "Step 3 Format & Export",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-we-5",
+      "name": "Start Enrichment Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "datasetId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "d2",
+              "name": "onlyWithEmail",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "d3",
+              "name": "onlyMissingLiveChat",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-ds-5",
+      "name": "Set Enrichment Filters & Dataset ID",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/devil_port369-owner~website-contact-tech-enricher/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ datasetId: $json.datasetId, keepOriginalFields: true, maxSubpages: 2, checkMxRecords: true, onlyWithEmail: $json.onlyWithEmail, onlyMissingLiveChat: $json.onlyMissingLiveChat, useProxyFallback: false }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "http-enrich-5",
+      "name": "Enrich Dataset Websites (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const d = item.json;\n  return {\n    json: {\n      domain: d.domain,\n      website: d.website,\n      email: d.email,\n      email_type: d.email_type,\n      email_provider: d.email_provider,\n      has_valid_mx: d.has_valid_mx,\n      phone: d.phone,\n      is_running_ads: d.is_running_ads,\n      ad_pixels: (d.ad_pixels || []).join(', '),\n      crm_and_tools: (d.crm_and_tools || []).join(', '),\n      cms_platform: d.cms_platform,\n      has_live_chat: d.has_live_chat,\n      has_online_booking: d.has_online_booking,\n      load_time_ms: d.load_time_ms\n    }\n  };\n});"
+      },
+      "id": "code-format-5",
+      "name": "Format Outreach Columns",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EnrichedLeads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "domain"
+          ]
+        },
+        "options": {}
+      },
+      "id": "sheets-write-5",
+      "name": "Save Enriched Leads (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1190,
+        410
+      ]
+    }
+  ],
+  "connections": {
+    "Start Enrichment Run": {
+      "main": [
+        [
+          {
+            "node": "Set Enrichment Filters & Dataset ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Enrichment Filters & Dataset ID": {
+      "main": [
+        [
+          {
+            "node": "Enrich Dataset Websites (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Dataset Websites (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Format Outreach Columns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Outreach Columns": {
+      "main": [
+        [
+          {
+            "node": "Save Enriched Leads (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "website-enrichment"
+    },
+    {
+      "name": "lead-generation"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}

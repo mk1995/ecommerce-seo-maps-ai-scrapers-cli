@@ -4,3 +4,4 @@ __pycache__/
 .env
 *.csv
 *.json
+!n8n_website_enricher_workflow.json
